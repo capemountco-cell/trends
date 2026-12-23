@@ -72,11 +72,12 @@ struct AdminLoginSheet: View {
     @State private var password = ""
     @State private var busy = false
     @State private var problem: String?
+    @FocusState private var typing: Bool
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    LabeledField(title: "Admin password") { SecureField("Password", text: $password).textContentType(.password).submitLabel(.go).onSubmit(submit).fieldStyle().accessibilityIdentifier("admin-password") }
+                    LabeledField(title: "Admin password") { SecureField("Password", text: $password).focused($typing).textContentType(.password).submitLabel(.go).onSubmit(submit).fieldStyle().accessibilityIdentifier("admin-password") }
                     if let problem { Notice(.error, problem) }
                     Button(action: submit) { if busy { ProgressView().tint(Theme.onInk) } else { Text("Sign In") } }.buttonStyle(.primaryCapsule).disabled(busy || password.isEmpty)
                 }.padding(20)
@@ -84,6 +85,7 @@ struct AdminLoginSheet: View {
             .background(Theme.canvas.ignoresSafeArea()).navigationTitle("Admin Sign-In").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }.presentationDetents([.medium, .large])
+        .onAppear { typing = true }
     }
     private func submit() {
         guard !busy, !password.isEmpty else { return }
