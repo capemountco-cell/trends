@@ -66,12 +66,21 @@ final class FlowTests: XCTestCase {
         reach(app.buttons["Hide all"], up: true); app.buttons["Hide all"].tap(); XCTAssertEqual(shown(), 0); shot("12-hidden")
         app.buttons["Show all"].tap(); XCTAssertEqual(shown(), 6)
         // The page scrolls when a swipe starts on the chart
-        let plot = app.descendants(matching: .any)["chart"].firstMatch, before = plot.frame.minY
-        plot.swipeUp(velocity: .slow); XCTAssertLessThan(plot.frame.minY, before - 40, "the chart swallowed the swipe")
-        reach(app.buttons["Export PNG"], up: true)
+        let plot = app.descendants(matching: .any)["chart"].firstMatch
+        for round in 1...3 {
+            let before = plot.frame.minY
+            plot.swipeUp(velocity: .slow); XCTAssertLessThan(plot.frame.minY, before - 40, "the chart swallowed swipe \(round)")
+            reach(app.buttons["Export PNG"], up: true)
+        }
         // Values and a note on a chosen date
         let chart = app.otherElements["chart"].exists ? app.otherElements["chart"] : app.descendants(matching: .any)["chart"].firstMatch
         chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        // A sideways drag moves the selection
+        let date = app.staticTexts.matching(NSPredicate(format: "label MATCHES '\\\\d{4}-\\\\d{2}-\\\\d{2}'")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 5)); let tapped = date.label
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).press(forDuration: 0.05, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
+        XCTAssertLessThan(date.label, tapped, "dragging left picks an earlier date")
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap(); XCTAssertEqual(date.label, tapped)
         let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add note to lemon'")).firstMatch
         reach(add); shot("13-values"); add.tap()
         let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields["What happened here?"]

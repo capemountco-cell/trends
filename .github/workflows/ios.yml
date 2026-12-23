@@ -48,7 +48,7 @@ jobs:
       - name: Pick simulator
         id: sim
         run: |
-          xcodebuild -version
+          xcodebuild -version; xcrun simctl list runtimes
           id=$(xcrun simctl list devices available -j | python3 -c '
           import json,sys
           want, os = sys.argv[1:]

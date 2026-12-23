@@ -154,6 +154,7 @@ struct TrendsChart: View {
 
 /// Taps and sideways drags over the plot. A vertical swipe is refused at once, so the page still scrolls
 /// when the finger starts on the chart; a SwiftUI drag gesture would hold on to it.
+/// The scroll view never waits for this one: under load, waiting could cost it the whole swipe.
 private struct ChartTouch: UIViewRepresentable {
     let tap: (CGPoint) -> Void
     let scrub: (CGPoint) -> Void
@@ -180,9 +181,6 @@ private struct ChartTouch: UIViewRepresentable {
             guard let pan = g as? UIPanGestureRecognizer else { return true }
             let v = pan.velocity(in: pan.view)
             return abs(v.x) > abs(v.y)
-        }
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-            other is UIPanGestureRecognizer && other.view is UIScrollView
         }
     }
 }
