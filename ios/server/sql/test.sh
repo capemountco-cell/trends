@@ -18,7 +18,7 @@ create view vault.decrypted_secrets as select id, name, secret as decrypted_secr
 create function vault.create_secret(a text, b text) returns uuid language sql as $$ insert into vault.secrets (secret, name) values (a, b) returning id $$;
 create function vault.update_secret(i uuid, a text) returns void language sql as $$ update vault.secrets set secret = a where id = i $$;
 S
-q -1 -f "$here/0001_forecast.sql"
+for f in "$here"/0*.sql; do q -1 -f "$f"; done
 reserve="select coalesce(max(name),'none') from public.forecast_reserve_key(false,'{}')"
 A=$(q -c "select public.forecast_save_key(null,'A','secret-aaaa',null,null,null)")
 B=$(q -c "select public.forecast_save_key(null,'B','secret-bbbb',null,50,null)")
@@ -36,6 +36,10 @@ q -c "update public.forecast_api_keys set period_start = period_start - 40"; is 
 is "usage counted after reset" "$(q -c "select used from public.forecast_api_keys where id='$B'")" 1
 q -o /dev/null -c "select public.forecast_delete_key('$B')"; is "deleting the default promotes the next" "$(q -c "select name from public.forecast_api_keys where is_default")" C
 is "deleted secret is gone" "$(q -c "select count(*) from vault.secrets where secret='secret-new1'")" 0
+q -c "delete from public.forecast_api_keys"
+for n in 1 2 3 4 5 6 7; do q -o /dev/null -c "select public.forecast_save_key(null,'K$n','k-$n',null,$n,null)"; done
+is "seven keys are used one after another, then none is left" "$(q -c "update public.forecast_settings set value='3' where key='key_threshold'" -c "do \$\$ declare r text; out text := ''; begin for i in 1..23 loop select max(name) into r from public.forecast_reserve_key(false,'{}'); out := out||coalesce(right(r,1),'-'); end loop; create temp table seen as select out; end \$\$" -c "select * from seen")" 111222333444555666777--
+is "a duplicate key is noticed" "$(q -c "select public.forecast_key_exists('k-4',null), public.forecast_key_exists('new',null)")" "t|f"
 is "trial: free, then blocked" "$(q -c "select public.forecast_trial_take('x',1)")$(q -c "select coalesce(public.forecast_trial_take('x',1),'-')")" free-
 q -o /dev/null -c "select public.forecast_trial_refund('x','free')"; is "refund restores it" "$(q -c "select public.forecast_trial_take('x',1)")" free
 is "rate limit" "$(q -c "select string_agg(public.forecast_rate_hit('b',2,86400)::text,',') from generate_series(1,3)")" "true,true,false"

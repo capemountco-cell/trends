@@ -13,6 +13,8 @@ public struct SavedDashboard: Codable, Hashable, Identifiable, Sendable {
     /// Account that owns it. `nil` is a guest dashboard that lives only on this device.
     public var accountID: String?
     public var sync: SyncState
+    /// The server's own timestamp of the copy held here, so another device's newer copy is noticed without comparing clocks.
+    public var serverVersion: String?
 
     public init(id: UUID = UUID(), name: String, createdAt: Date? = Date(), updatedAt: Date? = Date(), dataset: TrendsDataset,
                 styles: [String: SeriesStyle], annotations: [Annotation], accountID: String? = nil, sync: SyncState = .local) {

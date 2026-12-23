@@ -38,6 +38,13 @@ public struct ChartState: Codable, Hashable, Sendable {
         }
     }
 
+    public mutating func resetStyles() {
+        for (i, id) in order.enumerated() {
+            styles[id] = SeriesStyle(color: i < SeriesStyle.palette.count ? SeriesStyle.palette[i] : SeriesStyle.neutral)
+        }
+        barWidth = 0.8
+    }
+
     public var visible: [String] { order.filter { !hidden.contains($0) } }
     public func isVisible(_ id: String) -> Bool { !hidden.contains(id) }
     public var anyVisible: Bool { hidden.count < order.count }

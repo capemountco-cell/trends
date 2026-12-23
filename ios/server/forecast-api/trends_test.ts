@@ -138,6 +138,23 @@ Deno.test("an exhausted key hands over to the backup", async () => {
   assertEquals(k.picks, ["a", "b"]); assertEquals(k.keys[0].exhausted, true);
 });
 
+Deno.test("seven keys are drained one after another until all are finished", async () => {
+  // SerpApi itself says when each key is out: 2 searches per key here.
+  const left: Record<string, number> = {};
+  const k = store(Array.from({ length: 7 }, (_, i) => { left["s" + i] = 2; return { id: "k" + i, name: "K" + i, secret: "s" + i, used: 0, isDefault: i === 0 }; }));
+  const good = provider({ w: [1] }), used: string[] = [];
+  const deps = { deadline: Date.now() + 60_000, fetch: ((u: URL) => {
+    const key = u.searchParams.get("api_key")!;
+    if (left[key] === 0) return Promise.resolve(Response.json({ error: "Your account has run out of searches." }, { status: 429 }));
+    left[key]--; used.push(key);
+    return good.deps.fetch(u);
+  }) as unknown as typeof fetch };
+  for (let i = 0; i < 14; i++) assertEquals((await search(q(["w"]), ["w"], "TIMESERIES", k.s, false, deps)).kind, "ok", `search ${i + 1}`);
+  assertEquals(used.join(""), "s0s0s1s1s2s2s3s3s4s4s5s5s6s6");
+  assertEquals((await search(q(["w"]), ["w"], "TIMESERIES", k.s, false, deps)).kind, "provider_quota");
+  assertEquals(k.keys.every((x) => x.exhausted && x.used === 2), true);
+});
+
 Deno.test("related failures stay separate and keep real growth text", async () => {
   const p = provider({}, { status: (u) => u.searchParams.get("q") === "y" ? 500 : undefined });
   const r = await fetchRelated(q(["x", "y"]), ["x", "y"], one().s, false, p.deps);

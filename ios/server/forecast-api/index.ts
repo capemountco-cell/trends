@@ -4,7 +4,8 @@
 //
 // Secrets (names only): FORECAST_ADMIN_PASSWORD; FORECAST_AI_KEY (or OPENAI_API_KEY), and optionally
 // FORECAST_AI_BASE_URL and FORECAST_AI_MODEL for any OpenAI-compatible gateway.
-// SerpApi keys live in Vault through the forecast_api_keys table, the single source this function reads.
+// SerpApi keys: every key is a row in forecast_api_keys, the single source this function reads. The value is in Vault
+// (added in the Admin panel) or in a secret named FORECAST_SERPAPI_KEY_1 … _20, which is enrolled automatically.
 import { createClient } from "npm:@supabase/supabase-js@2.75.1";
 import { ApiError, fetchRelated, fetchTimeseries, KeyStore, overallError, plainText, Query, validateQuery } from "./trends.ts";
 
@@ -15,7 +16,9 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const SERVER_KEY_NAMES = ["SERPAPI_API_KEY", "SERPAPI_KEY"];
+const POOL = Array.from({ length: 20 }, (_, i) => `FORECAST_SERPAPI_KEY_${i + 1}`);
+// Secrets that belong to other apps in the project are used only when an admin adds them by hand.
+const SERVER_KEY_NAMES = [...POOL, "SERPAPI_API_KEY", "SERPAPI_KEY"];
 
 // ── Helpers ──
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -82,12 +85,31 @@ const needAccount = (c: Caller) => { if (!c.accountId) throw new ApiError("sessi
 const needAdmin = (c: Caller) => { if (!c.admin) throw new ApiError("admin_required", "Sign in as admin again.", 401); };
 const subject = (c: Caller) => c.accountId ? `account:${c.accountId}` : c.device ? `device:${c.device}` : `ip:${c.ip}`;
 
+let enrolled: Promise<void> | null = null;
+/** Adds numbered server secrets to the rotation, once per instance. A key an admin deleted stays deleted. */
+function enroll(): Promise<void> {
+  return enrolled ??= (async () => {
+    const rows = await must(db.from("forecast_api_keys").select("env_name")) as any[];
+    const skip = new Set([...rows.map((r) => r.env_name), ...((await settings()).ignored_server_keys ?? [])]);
+    const seen = new Set<string>();
+    for (const [i, name] of POOL.entries()) {
+      const value = Deno.env.get(name)?.trim();
+      if (!value || seen.has(value)) continue;
+      seen.add(value);
+      if (skip.has(name) || await rpc("forecast_key_exists", { p_secret: value, p_except: null })) continue;
+      await rpc("forecast_save_key", { p_id: null, p_name: `SerpApi ${i + 1}`, p_secret: null, p_env: name, p_priority: i + 1, p_reset_day: 1 })
+        .catch((e) => { if (e?.code !== "23505") throw e; }); // another instance got there first
+    }
+  })().catch((e) => { enrolled = null; throw e; });
+}
+
 const keyStore: KeyStore = {
   async reserve(override, exclude) {
+    await enroll();
     for (;;) {
       const [k] = await rpc("forecast_reserve_key", { p_override: override, p_exclude: exclude });
       if (!k) return null;
-      const secret = k.secret ?? (SERVER_KEY_NAMES.includes(k.env_name) ? Deno.env.get(k.env_name) : undefined);
+      const secret = k.secret ?? (SERVER_KEY_NAMES.includes(k.env_name) ? Deno.env.get(k.env_name)?.trim() : undefined);
       if (secret) return { id: k.id, name: k.name, secret };
       await rpc("forecast_release_key", { p_id: k.id, p_error: "The stored secret is missing", p_exhausted: false });
       exclude = [...exclude, k.id];
@@ -260,7 +282,7 @@ const open_: Record<string, Handler> = {
   share_get: async (b, c) => {
     await limit(`shareget:${c.ip}`, 300, 3600);
     const row = await readShare(b.id);
-    return { query: row.params, snapshot: row.snapshot };
+    return { query: row.params, snapshot: row.snapshot ? { ok: true, ...row.snapshot } : null };
   },
 
   session_create: async (b, c) => {
@@ -326,8 +348,8 @@ const open_: Record<string, Handler> = {
     await limit(`save:${account_id}`, 300, 3600);
     // Same id, same row: retrying a save can't create a second dashboard.
     const created = new Date(b.createdAt ?? Date.now());
-    await must(db.from("forecast_dashboards").upsert({ account_id, id: b.id, name, payload: b.payload, created_at: isNaN(+created) ? new Date().toISOString() : created.toISOString(), updated_at: new Date().toISOString() }));
-    return { id: b.id };
+    const row = await must(db.from("forecast_dashboards").upsert({ account_id, id: b.id, name, payload: b.payload, created_at: isNaN(+created) ? new Date().toISOString() : created.toISOString(), updated_at: new Date().toISOString() }).select("updated_at").single()) as any;
+    return { id: b.id, updated_at: row.updated_at };
   },
   dashboard_delete: async (b, c) => {
     if (!isUUID(b.id)) throw new ApiError("invalid_input", "Unknown dashboard.", 400);
@@ -337,6 +359,7 @@ const open_: Record<string, Handler> = {
 };
 
 async function listKeys() {
+  await enroll();
   await rpc("forecast_roll_periods");
   const rows = await must(db.from("forecast_api_keys").select("id,name,env_name,last_four,priority,is_default,used,reset_day,period_start,exhausted,last_error").order("is_default", { ascending: false }).order("priority").order("created_at").order("id")) as any[];
   const threshold = Number((await settings()).key_threshold ?? 249);
@@ -380,6 +403,7 @@ const admin: Record<string, Handler> = {
     if (b.id && !isUUID(b.id)) throw new ApiError("invalid_input", "Unknown key.", 400);
     if (!name) throw new ApiError("invalid_input", "Give the key a name.", 400);
     if (secret && !/^[A-Za-z0-9_-]{20,}$/.test(secret)) throw new ApiError("invalid_input", "That doesn't look like a SerpApi key.", 400);
+    if (secret && await rpc("forecast_key_exists", { p_secret: secret, p_except: b.id ?? null })) throw new ApiError("invalid_input", "That key has already been added.", 400);
     if (!b.id && !secret && !SERVER_KEY_NAMES.includes(env)) throw new ApiError("invalid_input", "Enter the API key.", 400);
     const int = (v: unknown, lo: number, hi: number) => v == null ? null : Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi ? v : (() => { throw new ApiError("invalid_input", `Use a whole number from ${lo} to ${hi}.`, 400); })();
     const id = await rpc("forecast_save_key", { p_id: b.id ?? null, p_name: name, p_secret: secret || null, p_env: env || null, p_priority: int(b.priority, 1, 999), p_reset_day: int(b.resetDay, 1, 28) });
@@ -387,7 +411,16 @@ const admin: Record<string, Handler> = {
     return await listKeys();
   },
   key_default: async (b) => { await rpc("forecast_default_key", { p_id: keyID(b) }); await audit("key_default", { id: b.id }); return await listKeys(); },
-  key_delete: async (b) => { await rpc("forecast_delete_key", { p_id: keyID(b) }); await audit("key_delete", { id: b.id }); return await listKeys(); },
+  key_delete: async (b) => {
+    const row = await must(db.from("forecast_api_keys").select("env_name").eq("id", keyID(b)).maybeSingle()) as any;
+    if (POOL.includes(row?.env_name)) {
+      const ignored = (await settings()).ignored_server_keys ?? [];
+      await must(db.from("forecast_settings").upsert({ key: "ignored_server_keys", value: [...new Set([...ignored, row.env_name])] }));
+    }
+    await rpc("forecast_delete_key", { p_id: keyID(b) }); 
+    await audit("key_delete", { id: b.id });
+    return await listKeys();
+  },
   key_reveal: async (b, c) => {
     await limit(`reveal:${c.ip}`, 30, 3600);
     const secret = await rpc("forecast_reveal_key", { p_id: keyID(b) });
