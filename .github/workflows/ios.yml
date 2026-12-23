@@ -11,12 +11,9 @@ permissions:
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
-env:
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
   server:
     runs-on: ubuntu-latest
-    env: { DEVELOPER_DIR: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -27,21 +24,24 @@ jobs:
         run: deno check --no-lock index.ts && deno test --no-lock
   simulator:
     name: Simulator (${{ matrix.device }})
-    runs-on: macos-15
+    # Two runner images, so the jobs don't wait in the same queue; GitHub drops a job after 15 minutes without a machine.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone SE (3rd generation), os: "18.5" }
-          - { device: iPhone 17 Pro, os: "26" }
+          - { device: iPhone SE (3rd generation), os: "18.5", runner: macos-15 }
+          - { device: iPhone 17 Pro, os: "26", runner: macos-26 }
     steps:
       - uses: actions/checkout@v4
+      # Xcode 26.3 where the image has it, otherwise the image's default.
+      - run: d=/Applications/Xcode_26.3.app/Contents/Developer; if [ -d "$d" ]; then echo "DEVELOPER_DIR=$d" >> "$GITHUB_ENV"; fi; ls /Applications | grep Xcode
+      - run: brew install xcodegen
       # Shares this machine: macOS runners are scarce, and once per run is enough.
       - name: Core tests
         if: matrix.os == '26'
         run: swift test --package-path ios/ForecastCore
-      - run: brew install xcodegen
       - name: Generate project
         working-directory: ios
         run: xcodegen generate
@@ -82,10 +82,12 @@ jobs:
   ipa:
     name: Unsigned IPA
     needs: [server, simulator]
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # Xcode 26.3 where the image has it, otherwise the image's default.
+      - run: d=/Applications/Xcode_26.3.app/Contents/Developer; if [ -d "$d" ]; then echo "DEVELOPER_DIR=$d" >> "$GITHUB_ENV"; fi; ls /Applications | grep Xcode
       - run: brew install xcodegen
       - working-directory: ios
         run: xcodegen generate && ./package-ipa.sh
