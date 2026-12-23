@@ -137,7 +137,7 @@ struct SidePanel<Content: View>: View {
     var body: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
-                Color.black.opacity(0.45).contentShape(Rectangle()).onTapGesture(perform: close).accessibilityHidden(true)
+                Color.black.opacity(0.45).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: close).accessibilityHidden(true)
                 VStack(spacing: 0) {
                     HStack {
                         Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)

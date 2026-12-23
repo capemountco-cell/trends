@@ -141,7 +141,7 @@ private struct UsageSection: View {
                 .sheet(isPresented: $chatting) {
                     NavigationStack {
                         Conversation(messages: model.chat, busy: model.chatBusy, problem: model.chatProblem, prompt: "Ask about these statistics", retry: { model.ask(nil) }, send: { model.ask($0) })
-                            .background(Theme.canvas).navigationTitle("Analytics Chat").navigationBarTitleDisplayMode(.inline)
+                            .background(Theme.canvas.ignoresSafeArea()).navigationTitle("Analytics Chat").navigationBarTitleDisplayMode(.inline)
                             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { chatting = false } } }
                     }.presentationDetents([.medium, .large])
                 }

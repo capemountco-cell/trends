@@ -158,7 +158,7 @@ struct NoteEditor: View {
                     TextField("What happened here?", text: $draft.text, axis: .vertical).lineLimit(3...8).padding(.vertical, 12).fieldStyle().focused($focused)
                 }.padding(20)
             }
-            .background(Theme.canvas)
+            .background(Theme.canvas.ignoresSafeArea())
             .navigationTitle(draft.noteID == nil ? "Add Note" : "Edit Note").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

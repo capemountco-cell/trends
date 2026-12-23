@@ -134,7 +134,7 @@ struct SaveSheet: View {
                     if current != nil { Button("Save as New") { save(newID) }.buttonStyle(.secondaryCapsule) }
                 }.padding(20).disabled(saving)
             }
-            .background(Theme.canvas).navigationTitle("Save Dashboard").navigationBarTitleDisplayMode(.inline)
+            .background(Theme.canvas.ignoresSafeArea()).navigationTitle("Save Dashboard").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) } }
         }
         .presentationDetents([.medium, .large]).interactiveDismissDisabled(saving)

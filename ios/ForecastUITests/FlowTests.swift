@@ -111,7 +111,7 @@ final class FlowTests: XCTestCase {
     func testAdminOneEntryOneLogout() {
         launch(); XCTAssertTrue(app.buttons["Admin sign-in"].waitForExistence(timeout: 20)); app.buttons["Admin sign-in"].tap()
         let pw = app.secureTextFields["admin-password"]; XCTAssertTrue(pw.waitForExistence(timeout: 5)); pw.tap(); pw.typeText("test-password"); app.buttons["Sign In"].tap()
-        XCTAssertTrue(app.staticTexts["All Time"].firstMatch.waitForExistence(timeout: 15)); shot("30-usage")
+        XCTAssertTrue(app.staticTexts["All Time"].firstMatch.waitForExistence(timeout: 15)); sleep(1); shot("30-usage")
         app.buttons["API Keys"].tap(); expect("59/249"); shot("31-keys")
         app.buttons["Reveal"].firstMatch.tap(); expect("synthetic-key-for-tests"); shot("32-revealed")
         app.buttons["Settings"].tap(); XCTAssertTrue(app.switches["Paywall"].waitForExistence(timeout: 5)); shot("33-settings")
@@ -144,6 +144,13 @@ final class FlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(1); shot("52-landscape")
         app.buttons["Saved Dashboards"].tap(); XCTAssertTrue(app.buttons["Close Saved Dashboards"].waitForExistence(timeout: 5)); shot("53-landscape-panel")
         XCTAssertTrue(app.buttons["Close Saved Dashboards"].isHittable)
+    }
+
+    func testDarkMode() {
+        XCUIDevice.shared.appearance = .dark; defer { XCUIDevice.shared.appearance = .light }
+        launch(csv: true); expect("52")
+        reach(app.buttons["Trend"]); app.buttons["Trend"].tap(); shot("60-dark-chart")
+        app.buttons["Saved Dashboards"].tap(); XCTAssertTrue(app.buttons["Save This Chart"].waitForExistence(timeout: 5)); sleep(1); shot("61-dark-panel")
     }
 
     func testAccessibilityAudit() throws {

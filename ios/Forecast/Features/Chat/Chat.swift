@@ -65,7 +65,7 @@ struct ChatSheet: View {
             Divider()
             Conversation(messages: model.messages, busy: model.busy, problem: model.problem, prompt: "Ask about this data", retry: model.retry, send: model.send)
         }
-        .foregroundStyle(Theme.ink).background(Theme.canvas)
+        .foregroundStyle(Theme.ink).background(Theme.canvas.ignoresSafeArea())
         .presentationDetents([.medium, .large], selection: $detent).presentationDragIndicator(.visible)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium)).presentationCornerRadius(28)
     }
@@ -107,7 +107,7 @@ struct Conversation: View {
                 }.buttonStyle(.plain).disabled(busy || clean.isEmpty).opacity(busy || clean.isEmpty ? 0.45 : 1).accessibilityLabel("Send")
             }
             .padding(.leading, 16).background(Theme.field, in: RoundedRectangle(cornerRadius: 24)).overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.border) }
-            .padding(.horizontal, 16).padding(.vertical, 8).background(Theme.canvas)
+            .padding(.horizontal, 16).padding(.vertical, 8).background(Theme.canvas.ignoresSafeArea())
         }
     }
     private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }

@@ -19,7 +19,7 @@ struct AccountSheet: View {
                     if created, let a = session.account { welcome(a) } else { form }
                 }.padding(20)
             }
-            .scrollDismissesKeyboard(.interactively).background(Theme.canvas)
+            .scrollDismissesKeyboard(.interactively).background(Theme.canvas.ignoresSafeArea())
             .navigationTitle(created ? "Session Created" : "Your Session").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
@@ -81,7 +81,7 @@ struct AdminLoginSheet: View {
                     Button(action: submit) { if busy { ProgressView().tint(Theme.onInk) } else { Text("Sign In") } }.buttonStyle(.primaryCapsule).disabled(busy || password.isEmpty)
                 }.padding(20)
             }
-            .background(Theme.canvas).navigationTitle("Admin Sign-In").navigationBarTitleDisplayMode(.inline)
+            .background(Theme.canvas.ignoresSafeArea()).navigationTitle("Admin Sign-In").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }.presentationDetents([.medium, .large])
     }
@@ -120,7 +120,7 @@ struct PaywallSheet: View {
                     }
                 }.padding(20)
             }
-            .background(Theme.canvas).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .background(Theme.canvas.ignoresSafeArea()).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
     private func override() {

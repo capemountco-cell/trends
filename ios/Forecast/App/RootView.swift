@@ -101,6 +101,7 @@ struct RootView: View {
                 VStack(spacing: 14) {
                     if let n = session.notice { Notice(.warning, n) { session.notice = nil } }
                     QueryCard(workspace: workspace, fetch: { guarded { workspace.fetch() } }, pickFile: { guarded { importing = true } }, openLink: openLink).id("top")
+                    Color.clear.frame(height: 0).id("results").accessibilityHidden(true)
                     if let f = workspace.failure { failure(f) }
                     if let w = workspace.warning { Notice(.warning, w) { workspace.warning = nil } }
                     if let m = workspace.message { Notice(.info, m) { workspace.message = nil }.accessibilityIdentifier("message") }
@@ -117,6 +118,10 @@ struct RootView: View {
                 .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 32).frame(maxWidth: 760).frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            // A new chart comes into view by itself, along with any message about it.
+            .onChange(of: workspace.dataset?.id) { old, new in
+                if new != nil { withAnimation(still ? nil : .easeInOut) { reader.scrollTo("results", anchor: .top) } }
+            }
             .onChange(of: scrollTop) { withAnimation { reader.scrollTo("top", anchor: .top) } }
         }
         .onChange(of: workspace.message) { _, m in if let m { AccessibilityNotification.Announcement(m).post() } }

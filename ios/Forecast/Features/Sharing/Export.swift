@@ -27,9 +27,23 @@ struct ExportView: View {
             }
         }
         .padding(36).frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
-        .background(Theme.exportBackground)
+        .modifier(WholePoints()).background(Theme.exportBackground)
         .environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large)
     }
+}
+
+/// Rounds the height up, so the image never ends in a half-transparent row of pixels.
+private struct WholePoints: ViewModifier {
+    struct Rounded: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let s = subviews.first?.sizeThatFits(proposal) ?? .zero
+            return CGSize(width: s.width.rounded(.up), height: s.height.rounded(.up))
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: proposal)
+        }
+    }
+    func body(content: Content) -> some View { Rounded { content } }
 }
 
 enum Exporter {
@@ -104,7 +118,7 @@ struct PNGSheet: View {
                     }.buttonStyle(.secondaryCapsule)
                 }.padding(20)
             }
-            .background(Theme.canvas).navigationTitle("PNG").navigationBarTitleDisplayMode(.inline)
+            .background(Theme.canvas.ignoresSafeArea()).navigationTitle("PNG").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .sheet(item: $item) { i in
                 ShareSheet(url: i.url) { completed, error in
