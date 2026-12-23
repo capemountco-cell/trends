@@ -239,7 +239,7 @@ async function insights(b: any, c: Caller) {
 }
 
 // ── Shares ──
-const shareURL = (base: unknown, id: string) => typeof base === "string" && base ? `${base.replace(/\/$/, "")}/?s=${id}` : `${Deno.env.get("SUPABASE_URL")}/functions/v1/forecast-api?s=${id}`;
+const shareURL = (base: unknown, id: string) => typeof base === "string" && base ? `${base.replace(/\/$/, "")}/s/${id}` : `${Deno.env.get("SUPABASE_URL")}/functions/v1/forecast-api?s=${id}`;
 async function readShare(id: unknown) {
   if (typeof id !== "string" || !/^[A-Za-z0-9]{12}$/.test(id)) throw new ApiError("share_not_found", "This link isn't valid.", 404);
   const row = await must(db.from("forecast_shares").select("params,snapshot,expires_at").eq("id", id).maybeSingle()) as any;
