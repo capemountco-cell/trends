@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Charts
 import ForecastCore
 
@@ -86,11 +87,7 @@ struct TrendsChart: View {
         .chartOverlay { proxy in
             if onSelect != nil {
                 GeometryReader { geo in
-                    Color.clear.contentShape(Rectangle())
-                        .gesture(SpatialTapGesture().onEnded { tap($0.location, proxy, geo) })
-                        .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { g in
-                            if abs(g.translation.width) > abs(g.translation.height) { select(g.location, proxy, geo) }
-                        })
+                    ChartTouch(tap: { tap($0, proxy, geo) }, scrub: { select($0, proxy, geo) }).accessibilityHidden(true)
                 }
             }
         }
@@ -152,5 +149,40 @@ struct TrendsChart: View {
             return (n.id, hypot(q.x + origin.x - p.x, q.y + origin.y - p.y))
         }.min { $0.1 < $1.1 }
         if let hit, hit.1 < 24 { onSelectNote?(hit.0) } else { select(p, proxy, geo) }
+    }
+}
+
+/// Taps and sideways drags over the plot. A vertical swipe is refused at once, so the page still scrolls
+/// when the finger starts on the chart; a SwiftUI drag gesture would hold on to it.
+private struct ChartTouch: UIViewRepresentable {
+    let tap: (CGPoint) -> Void
+    let scrub: (CGPoint) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView(); v.backgroundColor = .clear; v.isAccessibilityElement = false
+        v.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped)))
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.panned))
+        pan.maximumNumberOfTouches = 1; pan.delegate = context.coordinator
+        v.addGestureRecognizer(pan)
+        return v
+    }
+    func updateUIView(_ v: UIView, context: Context) { context.coordinator.owner = self }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var owner: ChartTouch
+        init(_ owner: ChartTouch) { self.owner = owner }
+        @objc func tapped(_ g: UITapGestureRecognizer) { owner.tap(g.location(in: g.view)) }
+        @objc func panned(_ g: UIPanGestureRecognizer) {
+            if g.state == .began || g.state == .changed { owner.scrub(g.location(in: g.view)) }
+        }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y)
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other.view is UIScrollView
+        }
     }
 }

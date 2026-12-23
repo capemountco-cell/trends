@@ -25,11 +25,6 @@ jobs:
       - working-directory: ios/server/forecast-api
         env: { DENO_NO_PACKAGE_JSON: "1" }
         run: deno check --no-lock index.ts && deno test --no-lock
-  core:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test --package-path ios/ForecastCore
   simulator:
     name: Simulator (${{ matrix.device }})
     runs-on: macos-15
@@ -42,6 +37,10 @@ jobs:
           - { device: iPhone 17 Pro, os: "26" }
     steps:
       - uses: actions/checkout@v4
+      # Shares this machine: macOS runners are scarce, and once per run is enough.
+      - name: Core tests
+        if: matrix.os == '26'
+        run: swift test --package-path ios/ForecastCore
       - run: brew install xcodegen
       - name: Generate project
         working-directory: ios
@@ -82,7 +81,7 @@ jobs:
           retention-days: 14
   ipa:
     name: Unsigned IPA
-    needs: [core, simulator]
+    needs: [server, simulator]
     runs-on: macos-15
     timeout-minutes: 30
     steps:

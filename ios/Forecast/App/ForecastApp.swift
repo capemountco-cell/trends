@@ -27,6 +27,9 @@ import ForecastCore
         WindowGroup {
             RootView(workspace: workspace, session: session)
                 .environment(session).environment(library)
+                #if DEBUG
+                .preferredColorScheme(UITestSupport.scheme)
+                #endif
                 .task {
                     await workspace.restore()
                     await library.load()

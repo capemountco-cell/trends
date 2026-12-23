@@ -65,6 +65,10 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(legend.element(boundBy: 1).label, "lemon")
         reach(app.buttons["Hide all"], up: true); app.buttons["Hide all"].tap(); XCTAssertEqual(shown(), 0); shot("12-hidden")
         app.buttons["Show all"].tap(); XCTAssertEqual(shown(), 6)
+        // The page scrolls when a swipe starts on the chart
+        let plot = app.descendants(matching: .any)["chart"].firstMatch, before = plot.frame.minY
+        plot.swipeUp(velocity: .slow); XCTAssertLessThan(plot.frame.minY, before - 40, "the chart swallowed the swipe")
+        reach(app.buttons["Export PNG"], up: true)
         // Values and a note on a chosen date
         let chart = app.otherElements["chart"].exists ? app.otherElements["chart"] : app.descendants(matching: .any)["chart"].firstMatch
         chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
@@ -147,9 +151,14 @@ final class FlowTests: XCTestCase {
     }
 
     func testDarkMode() {
-        XCUIDevice.shared.appearance = .dark; defer { XCUIDevice.shared.appearance = .light }
-        launch(csv: true); expect("52")
-        reach(app.buttons["Trend"]); app.buttons["Trend"].tap(); shot("60-dark-chart")
+        launch(csv: true, extra: ["-dark"]); expect("52")
+        reach(app.buttons["Trend"]); app.buttons["Trend"].tap(); sleep(1); shot("60-dark-chart")
+        // One averaged pixel says whether the screen really is dark.
+        var px = [UInt8](repeating: 255, count: 4)
+        let c = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        c?.interpolationQuality = .high
+        c?.draw(XCUIScreen.main.screenshot().image.cgImage!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertLessThan(px[0], 90, "the screen isn’t dark")
         app.buttons["Saved Dashboards"].tap(); XCTAssertTrue(app.buttons["Save This Chart"].waitForExistence(timeout: 5)); sleep(1); shot("61-dark-panel")
     }
 

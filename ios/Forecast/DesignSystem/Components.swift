@@ -41,7 +41,7 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                if selected { Circle().fill(Theme.ink).frame(width: 36, height: 36) }
+                Circle().fill(Theme.ink).frame(width: 36, height: 36).opacity(selected ? 1 : 0)
                 if busy { ProgressView().controlSize(.small) } else {
                     Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(selected ? Theme.onInk : Theme.ink)
                 }

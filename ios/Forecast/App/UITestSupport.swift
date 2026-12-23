@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import SwiftUI
 import ForecastCore
 
 /// Debug builds only: isolated storage and a scripted, clearly synthetic server for UI tests. Not compiled into Release.
@@ -9,6 +9,8 @@ import ForecastCore
     let keychain = Keychain(service: "com.capemountco.forecast.uitest")
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("uitest", isDirectory: true)
     let defaults = UserDefaults(suiteName: "uitest")!
+
+    static var scheme: ColorScheme? { ProcessInfo.processInfo.arguments.contains("-dark") ? .dark : nil }
 
     init() {
         guard !ProcessInfo.processInfo.arguments.contains("-keep") else { return }
