@@ -79,7 +79,7 @@ final class MockTransport: Transport, @unchecked Sendable {
         _ = workspace.add("a")
         transport.reply = { a, _ in if a == "fetch_trends" { throw URLError(.notConnectedToInternet) }; return [:] as [String: Any] }
         workspace.fetch(); try await settle(); XCTAssertEqual(workspace.failure?.code, "offline")
-        transport.reply = { a, _ in a == "fetch_trends" ? Data("<html>".utf8) : [:] as [String: Any] }
+        transport.reply = { a, _ in if a == "fetch_trends" { return Data("<html>".utf8) }; return [:] as [String: Any] }
         workspace.fetch(); try await settle(); XCTAssertEqual(workspace.failure?.code, "server_error")
         transport.reply = { a, _ in a == "fetch_trends" ? MockTransport.fail("payment_required") : [:] as [String: Any] }
         workspace.fetch(); try await settle(); XCTAssertTrue(workspace.paymentRequired); XCTAssertNil(workspace.failure)
