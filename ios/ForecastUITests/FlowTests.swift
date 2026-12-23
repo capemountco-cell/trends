@@ -65,22 +65,20 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(legend.element(boundBy: 1).label, "lemon")
         reach(app.buttons["Hide all"], up: true); app.buttons["Hide all"].tap(); XCTAssertEqual(shown(), 0); shot("12-hidden")
         app.buttons["Show all"].tap(); XCTAssertEqual(shown(), 6)
-        // The page scrolls when a swipe starts on the chart
-        let plot = app.descendants(matching: .any)["chart"].firstMatch
-        for round in 1...3 {
-            let before = plot.frame.minY
-            plot.swipeUp(velocity: .slow); XCTAssertLessThan(plot.frame.minY, before - 40, "the chart swallowed swipe \(round)")
-            reach(app.buttons["Export PNG"], up: true)
-        }
-        // Values and a note on a chosen date
-        let chart = app.otherElements["chart"].exists ? app.otherElements["chart"] : app.descendants(matching: .any)["chart"].firstMatch
-        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
-        // A sideways drag moves the selection
+        // Values on a chosen date, while the whole chart is on screen and clear of the home bar
+        let chart = app.descendants(matching: .any)["chart"].firstMatch
         let date = app.staticTexts.matching(NSPredicate(format: "label MATCHES '\\\\d{4}-\\\\d{2}-\\\\d{2}'")).firstMatch
-        XCTAssertTrue(date.waitForExistence(timeout: 5)); let tapped = date.label
-        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).press(forDuration: 0.05, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)))
-        XCTAssertLessThan(date.label, tapped, "dragging left picks an earlier date")
-        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap(); XCTAssertEqual(date.label, tapped)
+        func at(_ x: CGFloat) -> XCUICoordinate { chart.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)) }
+        at(0.6).tap(); XCTAssertTrue(date.waitForExistence(timeout: 5)); let tapped = date.label
+        at(0.6).press(forDuration: 0.05, thenDragTo: at(0.3)); XCTAssertLessThan(date.label, tapped, "dragging left picks an earlier date")
+        at(0.6).tap(); XCTAssertEqual(date.label, tapped)
+        // The page scrolls when a swipe starts on the chart
+        for round in 1...3 {
+            let before = chart.frame.minY
+            chart.swipeUp(velocity: .slow); XCTAssertLessThan(chart.frame.minY, before - 40, "the chart swallowed swipe \(round)")
+            app.scrollViews.firstMatch.swipeDown(velocity: .slow)
+        }
+        // A note on that date
         let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add note to lemon'")).firstMatch
         reach(add); shot("13-values"); add.tap()
         let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields["What happened here?"]
