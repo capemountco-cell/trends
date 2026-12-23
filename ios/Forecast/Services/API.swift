@@ -22,6 +22,7 @@ extension JSONDecoder { static var forecast: JSONDecoder { let d = JSONDecoder()
 func jsonObject(_ value: some Encodable) throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder.forecast.encode(value)) }
 
 struct Empty: Decodable {}
+private struct Envelope: Decodable { let ok: Bool; let error: APIFailure? }
 
 /// The one typed door to the server. Errors in the body and in transport both arrive as `APIFailure`.
 @MainActor final class API {
@@ -46,7 +47,6 @@ struct Empty: Decodable {}
             if e.code == .cancelled { throw CancellationError() }
             throw Self.failure(e)
         }
-        struct Envelope: Decodable { let ok: Bool; let error: APIFailure? }
         guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else {
             throw APIFailure(code: "server_error", message: "The server sent an answer Forecast couldn’t read. Try again.")
         }
