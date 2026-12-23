@@ -1,0 +1,70 @@
+name: Forecast iOS
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: bash ios/server/sql/test.sh
+      - working-directory: ios/server/forecast-api
+        env: { DENO_NO_PACKAGE_JSON: "1" }
+        run: deno check --no-lock index.ts && deno test --no-lock
+  app:
+    name: App tests and unsigned IPA
+    needs: server
+    # One job on purpose: macOS runners are scarce, and GitHub drops a job that waits 15 minutes for one.
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        run: swift test --package-path ios/ForecastCore
+      - run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build for testing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Forecast.xcodeproj -scheme Forecast -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath dd > build.log 2>&1 || { grep -E "error:|failed" build.log | sort -u | head -60; exit 1; }
+          grep "warning:" build.log | sort -u | head -30 || true
+      - name: iPhone SE, iOS 18.5
+        id: se
+        working-directory: ios
+        run: ./test-simulator.sh "iPhone SE (3rd generation)" 18.5 se
+      - name: iPhone 17 Pro, iOS 26
+        # Runs even if the first phone failed, so one run shows both results.
+        if: always() && steps.se.outcome != 'skipped'
+        working-directory: ios
+        run: ./test-simulator.sh "iPhone 17 Pro" 26 pro
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ios/shots
+          retention-days: 14
+      - name: Package
+        working-directory: ios
+        run: ./package-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forecast-unsigned-ipa
+          path: ios/build/Forecast-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
